@@ -1,9 +1,17 @@
 # SheetCTRL
 
-Versión 0.2.1 · by OmT Finance
+Versión 0.3.0 · by OmT Finance
 
 App web (PWA) de hojas de cálculo sencillas, compatible con archivos `.xlsx` de Excel. Mismo estilo que
 las demás apps de OmT Finance, en verde hoja. Los libros se guardan en el dispositivo y, con una cuenta de CloudCTRL (⋯ → Nube), también en la nube, cifrados. `cloud.js` es una copia del de cloudctrl.
+
+## Estilo (desde la 0.3.0, como UnderCTRL 2.0, PayCTRL 2.0 y las demás)
+
+- **Estilo Apple por defecto**: fondo liso negro o gris claro, libros en una lista agrupada con separadores, botones y controles de iOS, barras de material translúcido y colores del sistema; la rejilla usa los mismos colores (`--cell`, `--grid`, `--head`, `--head-on`, `--sel`). Va en `html[data-ui="apple"]`, bloque al final de `styles.css`. El **estilo OmT** de siempre (fondos de color) queda como opción en ⋯ → Opciones de visualización (`display.ui`, también en `boot.js` antes de pintar).
+- **Icono nuevo**: una tabla blanca con una casilla marcada sobre un cuadrado con degradado verde (`logoSVG`, `icons/icon.svg`; PNG con `qlmanage -t -s 512` + `sips`, el maskable con el dibujo al 80 %).
+- **Entrada el doble de rápida**: el icono aparece, la tabla se dibuja, se marca la casilla y lo recorre un brillo (`.lg-*` en `.splash`); el cristal dura 0,7 s. `SHINE_DELAY_MS`/`SHINE_CYCLE_MS` en `app.js` deben coincidir con `.lg-shine`.
+- Fondos OmT con colores más vivos y distintos entre sí.
+- **Instrucciones de uso** en el menú ⋯ (5 apartados plegables, `HELP` en `app.js`).
 
 ## Qué hace
 
@@ -38,7 +46,7 @@ las demás apps de OmT Finance, en verde hoja. Los libros se guardan en el dispo
 
 - **En el dispositivo**: los libros están en IndexedDB del navegador, aislados de otras webs y apps y protegidos por el bloqueo del móvil.
 - **En la nube** (opcional, CloudCTRL): contenido y nombres se cifran en el dispositivo antes de subir; el servidor solo ve bloques ilegibles.
-- **Política de seguridad (CSP) y cabeceras** en `vercel.json`, como en las demás apps: solo se ejecuta código de la propia app (nada en línea: lo que iba en `index.html` está en `boot.js`), solo se conecta a su servidor y a CloudCTRL, no se puede incrustar en otra web (`frame-ancestors 'none'`), `nosniff` y `no-referrer`.
+- **Política de seguridad (CSP) y cabeceras** en `vercel.json`, como en las demás apps: solo se ejecuta código de la propia app (nada en línea: lo que iba en `index.html` está en `boot.js`), solo se conecta a su servidor y a CloudCTRL, no se puede incrustar en otra web (`frame-ancestors 'none'`), `nosniff`, `no-referrer` y `Permissions-Policy` (sin cámara, micrófono ni ubicación).
 - **Datos validados al cargar**: los libros que llegan de la nube o de otro dispositivo solo admiten tipos, números y colores esperados; los colores de un `.xlsx` solo se aceptan en hexadecimal, y todo texto se escapa al mostrarse.
 
 ## Puesta en marcha (Vercel)
