@@ -1,6 +1,6 @@
 # SheetCTRL
 
-Versión 0.3.0 · by OmT Finance
+Versión 0.4.0 · by OmT Finance
 
 App web (PWA) de hojas de cálculo sencillas, compatible con archivos `.xlsx` de Excel. Mismo estilo que
 las demás apps de OmT Finance, en verde hoja. Los libros se guardan en el dispositivo y, con una cuenta de CloudCTRL (⋯ → Nube), también en la nube, cifrados. `cloud.js` es una copia del de cloudctrl.
@@ -23,7 +23,7 @@ las demás apps de OmT Finance, en verde hoja. Los libros se guardan en el dispo
   de número, moneda, porcentaje y fecha.
 - **Edición:** deshacer, copiar y pegar (también con Excel), rellenar series, ordenar, buscar y reemplazar,
   insertar y eliminar filas y columnas, ocultarlas, fijar paneles y zoom.
-- **Archivos:** abre y exporta `.xlsx` y `.csv`. Admite arrastrar el archivo a la ventana.
+- **Archivos:** abre `.xlsx` y `.csv` (también arrastrándolos a la ventana). **Guardar como** (botón Guardar, ⋯ o ⌘S, desde la 0.4.0) tiene las dos opciones a la vista, **Este dispositivo** o **CloudCTRL** (como archivo, cifrado; guardar otra vez lo actualiza), y el formato: `.xlsx` (el libro) o `.csv` (la hoja activa).
 
 ## Cómo está hecho
 

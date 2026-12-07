@@ -1,7 +1,7 @@
 'use strict';
 
 // Versión de la app (se ve en la pantalla de inicio). Arreglos y ajustes: 0.1.x; novedades: 0.x.0.
-const APP_VERSION = '0.3.0';
+const APP_VERSION = '0.4.0';
 // Uso de la app en Vercel Analytics: es una sola página, así que cada función se cuenta como una
 // página virtual. Solo se envía el nombre de la función, nunca datos de las hojas.
 const track = (path) => { try { window.va?.('pageview', { path }); } catch (_) { /* sin analítica */ } };
@@ -1799,7 +1799,7 @@ document.addEventListener('keydown', (e) => {
     const k = key.toLowerCase();
     const fn = { z: () => (e.shiftKey ? redo() : undo()), y: redo, b: () => toggleStyle('b'), i: () => toggleStyle('i'), u: () => toggleStyle('u'), f: () => openFind(), h: () => openFind(),
       a: () => { sel = { r1: 0, c1: 0, r2: MAX_ROWS - 1, c2: MAX_COLS - 1, ar: sel.ar, ac: sel.ac }; renderChrome(); schedule(); },
-      s: () => { flush(); exportXlsx(); },
+      s: () => { flush(); openSaveSheet(); },
       Home: () => { setSel(0, 0); reveal(0, 0); },
     }[k === 'home' ? 'Home' : k];
     if (fn) { e.preventDefault(); fn(); }
@@ -2415,23 +2415,104 @@ const safeName = (n) => (n || 'Libro').replace(/[\\/:*?"<>|]/g, '-').trim() || '
 async function downloadXlsx(book, name) {
   try { await saveBlob(await writeXlsx(book), `${safeName(name)}.xlsx`); } catch (err) { console.error(err); toast('No se ha podido exportar', { warn: true }); }
 }
-async function exportXlsx() {
-  if (edit && !commitEdit()) return;
-  track('/exportar/xlsx');
-  await downloadXlsx(wb, wb.name);
-  calc.invalidate();
-  schedule();
+
+// ---------- Guardar como: en este dispositivo o en CloudCTRL ----------
+const SAVE_FORMATS = [
+  { id: 'xlsx', label: 'XLSX', text: 'El libro entero, para Excel o Numbers' },
+  { id: 'csv', label: 'CSV', text: 'Solo la hoja activa, como texto separado por comas' },
+];
+let saveDest = 'device';
+
+async function saveFileFor(f) {
+  if (f.id === 'xlsx') {
+    const blob = await writeXlsx(wb);
+    calc.invalidate();
+    schedule();
+    return { blob, name: `${safeName(wb.name)}.xlsx`, id: `exp-${bookId}-xlsx` };
+  }
+  return { blob: new Blob([sheetToCsv(sheet(), wb, si)], { type: 'text/csv;charset=utf-8' }), name: `${safeName(wb.name)} - ${safeName(sheet().name)}.csv`, id: `exp-${bookId}-csv${si}` };
 }
-function exportCsv() {
-  if (edit && !commitEdit()) return;
-  track('/exportar/csv');
-  saveBlob(new Blob([sheetToCsv(sheet(), wb, si)], { type: 'text/csv;charset=utf-8' }), `${safeName(wb.name)} - ${safeName(sheet().name)}.csv`);
+
+// En la nube, cada libro tiene un archivo por formato (y por hoja en .csv): guardar otra vez lo actualiza
+async function saveToCloud({ blob, name, id }) {
+  const bytes = await blob.arrayBuffer();
+  const put = (baseRev) => Cloud.put({
+    id, kind: 'file', name, mime: blob.type.split(';')[0], upd: Date.now(), bytes, baseRev,
+    onProgress: (p) => toast(`Subiendo ${name}… ${Math.round(p * 100)} %`, { stay: true }),
+  });
+  toast(`Subiendo ${name}…`, { stay: true });
+  const { files } = await Cloud.list();
+  try {
+    await put(files.find((x) => x.id === id)?.rev || 0);
+  } catch (err) {
+    if (err.status !== 409) throw err;
+    await put(err.rev); // otro dispositivo lo guardó entre tanto
+  }
+}
+
+function openSaveSheet() {
+  if (!wb || (edit && !commitEdit())) return;
+  if (saveDest === 'cloud' && !Cloud.account) saveDest = 'device';
+  const back = newSheet();
+  const draw = () => {
+    back.innerHTML = `
+      <div class="sheet" role="dialog" aria-modal="true" aria-label="Guardar como">
+        <h2 class="sheet-title">Guardar como</h2>
+        <p class="small muted">«${esc(wb.name)}»</p>
+        <div class="dest-grid" role="group" aria-label="Dónde guardar">
+          ${[['device', 'download', 'Este dispositivo', isTouch ? 'Archivos, AirDrop, correo…' : 'En Descargas'],
+            ['cloud', 'cloud', 'CloudCTRL', Cloud.account ? 'En tu nube, cifrado' : 'Conecta tu cuenta']].map(([v, ic, l, sub]) =>
+            `<button type="button" class="dest ${saveDest === v ? 'on' : ''}" data-dest="${v}" aria-pressed="${saveDest === v}">${icon(ic, 22)}<b>${l}</b><small>${sub}</small></button>`).join('')}
+        </div>
+        ${saveDest === 'cloud' ? '<p class="small muted">Si vuelves a guardar en el mismo formato, el archivo de CloudCTRL se actualiza.</p>' : ''}
+        <div class="fmt-list">
+          ${SAVE_FORMATS.map((f) => `<button class="fmt" type="button" data-fmt="${f.id}"><b>${f.label}</b><span>${f.text}</span></button>`).join('')}
+        </div>
+        <div class="sheet-actions"><button class="ghost-btn" type="button" data-close>Cerrar</button></div>
+      </div>`;
+    back.querySelector('[data-close]').addEventListener('click', closeSheet);
+    back.querySelectorAll('[data-dest]').forEach((b) => b.addEventListener('click', () => {
+      if (b.dataset.dest === 'cloud' && !Cloud.account) { connectForSave(); return; }
+      saveDest = b.dataset.dest;
+      draw();
+    }));
+    back.querySelectorAll('[data-fmt]').forEach((b) => b.addEventListener('click', () => {
+      back.querySelectorAll('button').forEach((x) => { x.disabled = true; });
+      runSave(SAVE_FORMATS.find((x) => x.id === b.dataset.fmt)).finally(() => { if (back.isConnected) draw(); });
+    }));
+  };
+  draw();
+}
+
+function connectForSave() {
+  Cloud.accountSheet(newSheet(true), {
+    title: 'libros', close: closeSheet, adapter: cloudAdapter, esc,
+    onChange: () => { saveDest = 'cloud'; openSaveSheet(); },
+  });
+}
+
+async function runSave(f) {
+  const cloud = saveDest === 'cloud';
+  track(`/guardar/${cloud ? 'nube/' : ''}${f.id}`);
+  try {
+    const file = await saveFileFor(f);
+    if (cloud) {
+      await saveToCloud(file);
+      closeSheet();
+      toast(`Guardado en tu nube: ${file.name}`);
+    } else {
+      closeSheet();
+      await saveBlob(file.blob, file.name);
+    }
+  } catch (err) {
+    console.error(err);
+    toast(cloud ? Cloud.errorText(err) : 'No se ha podido exportar', { warn: true });
+  }
 }
 
 // ---------- Menú ⋯ ----------
 const menuItems = () => (wb ? [
-  { label: 'Exportar .xlsx', icon: 'download', run: exportXlsx },
-  { label: 'Exportar hoja a .csv', icon: 'download', run: exportCsv },
+  { label: 'Guardar como', icon: 'download', run: openSaveSheet },
   { label: 'Funciones', icon: 'fx', run: openFunctions },
   { label: 'Buscar y reemplazar', icon: 'search', run: openFind },
   { label: 'Opciones de visualización', icon: 'palette', run: openDisplaySheet },
@@ -2496,7 +2577,7 @@ const HELP = [
     'Abajo, <b>+</b> añade una hoja; toca la hoja activa para renombrarla, duplicarla, moverla, ocultarla o eliminarla. Todo se puede <b>deshacer</b>.',
   ] },
   { icon: 'cloud', title: 'Exportar, nube y visualización', items: [
-    'El botón <b>.xlsx</b> guarda el libro para abrirlo en Excel o Numbers; <b>⋯ › Exportar hoja a .csv</b> saca la hoja activa. En el móvil se abre el menú de compartir.',
+    '<b>Guardar</b> (arriba) abre <b>Guardar como</b>: elige <b>Este dispositivo</b> o <b>CloudCTRL</b> y el formato, <b>.xlsx</b> (el libro, para Excel o Numbers) o <b>.csv</b> (la hoja activa). En el móvil, Este dispositivo abre el menú de compartir; en CloudCTRL, guardar otra vez actualiza el archivo.',
     'De un .xlsx no se conservan gráficos, imágenes, tablas dinámicas, comentarios, formato condicional ni macros: se avisa al abrirlo y el archivo original no cambia.',
     '<b>⋯ › Nube</b> conecta con tu cuenta de <b>CloudCTRL</b>: los libros quedan en todos tus dispositivos, <b>cifrados</b> antes de subirse.',
     '<b>⋯ › Opciones de visualización</b>: modo oscuro, claro o automático y el estilo: <b>Apple</b> (por defecto, fondo liso y colores del sistema) u <b>OmT</b> (el de siempre, con fondos de color a elegir).',
@@ -2786,7 +2867,7 @@ $('book-name').addEventListener('change', (e) => {
   if (v) { wb.name = v; markDirty(); } else e.target.value = wb.name;
 });
 $('book-name').addEventListener('keydown', (e) => { if (e.key === 'Enter') e.target.blur(); });
-$('save-btn').addEventListener('click', exportXlsx);
+$('save-btn').addEventListener('click', openSaveSheet);
 function setZoom(d) {
   const steps = [0.5, 0.75, 1, 1.25, 1.5, 2];
   const i = clamp(steps.indexOf(zoom) + d, 0, steps.length - 1);
