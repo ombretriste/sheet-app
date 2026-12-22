@@ -1,9 +1,9 @@
 # SheetCTRL
 
-Versión 0.4.0 · by OmT Finance
+Versión 0.5.0 · by OmT Finance
 
 App web (PWA) de hojas de cálculo sencillas, compatible con archivos `.xlsx` de Excel. Mismo estilo que
-las demás apps de OmT Finance, en verde hoja. Los libros se guardan en el dispositivo y, con una cuenta de CloudCTRL (⋯ → Nube), también en la nube, cifrados. `cloud.js` es una copia del de cloudctrl.
+las demás apps de OmT Finance, en verde hoja. Los libros se guardan en el dispositivo y, con una cuenta de CloudCTRL (⋯ → Ajustes → Nube), también en la nube, cifrados. `cloud.js` es una copia del de cloudctrl.
 
 ## Estilo (desde la 0.3.0, como UnderCTRL 2.0, PayCTRL 2.0 y las demás)
 
@@ -11,7 +11,8 @@ las demás apps de OmT Finance, en verde hoja. Los libros se guardan en el dispo
 - **Icono nuevo**: una tabla blanca con una casilla marcada sobre un cuadrado con degradado verde (`logoSVG`, `icons/icon.svg`; PNG con `qlmanage -t -s 512` + `sips`, el maskable con el dibujo al 80 %).
 - **Entrada el doble de rápida**: el icono aparece, la tabla se dibuja, se marca la casilla y lo recorre un brillo (`.lg-*` en `.splash`); el cristal dura 0,7 s. `SHINE_DELAY_MS`/`SHINE_CYCLE_MS` en `app.js` deben coincidir con `.lg-shine`.
 - Fondos OmT con colores más vivos y distintos entre sí.
-- **Instrucciones de uso** en el menú ⋯ (5 apartados plegables, `HELP` en `app.js`).
+- **Menú ⋯ por bloques** desplegables, uno abierto a la vez (0.5.0): en la lista, Nuevo libro y Abrir archivo sueltos, Ajustes y Ayuda; en un libro, Guardar como y visualización sueltos, Herramientas y Ayuda.
+- **Instrucciones de uso** en ⋯ → Ayuda (5 apartados plegables, `HELP` en `app.js`).
 
 ## Qué hace
 

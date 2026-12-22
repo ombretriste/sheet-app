@@ -1,7 +1,7 @@
 'use strict';
 
 // Versión de la app (se ve en la pantalla de inicio). Arreglos y ajustes: 0.1.x; novedades: 0.x.0.
-const APP_VERSION = '0.4.0';
+const APP_VERSION = '0.5.0';
 // Uso de la app en Vercel Analytics: es una sola página, así que cada función se cuenta como una
 // página virtual. Solo se envía el nombre de la función, nunca datos de las hojas.
 const track = (path) => { try { window.va?.('pageview', { path }); } catch (_) { /* sin analítica */ } };
@@ -20,6 +20,8 @@ const ICONS = {
   info: '<circle cx="12" cy="12" r="8.5"/><path d="M12 11v5.5"/><circle cx="12" cy="7.8" r=".6" fill="currentColor"/>',
   help: '<circle cx="12" cy="12" r="8.5"/><path d="M9.6 9.6a2.5 2.5 0 1 1 3.5 2.3c-.7.3-1.1.8-1.1 1.5v.4"/><circle cx="12" cy="16.8" r=".6" fill="currentColor"/>',
   chevron: '<path d="M9 5l7 7-7 7"/>',
+  gear: '<circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-2.8 1.17V21a2 2 0 1 1-4 0v-.09a1.65 1.65 0 0 0-2.9-1.08l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06A1.65 1.65 0 0 0 3.09 14H3a2 2 0 1 1 0-4h.09a1.65 1.65 0 0 0 1.28-2.9l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06A1.65 1.65 0 0 0 10 3.09V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 2.8 1.18l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06A1.65 1.65 0 0 0 20.91 10H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/>',
+  tools: '<path d="M14.7 6.3a1 1 0 0 0 0 1.4l1.6 1.6a1 1 0 0 0 1.4 0l3.1-3.1a5.6 5.6 0 0 1-7.4 7.4l-6.4 6.4a2 2 0 0 1-3-3l6.4-6.4a5.6 5.6 0 0 1 7.4-7.4z"/>',
   back: '<path d="M15 5l-7 7 7 7"/>',
   close: '<path d="M6 6l12 12M18 6L6 18"/>',
   check: '<path d="M5 12.5l4.5 4.5L19 7.5"/>',
@@ -2511,36 +2513,62 @@ async function runSave(f) {
 }
 
 // ---------- Menú ⋯ ----------
-const menuItems = () => (wb ? [
-  { label: 'Guardar como', icon: 'download', run: openSaveSheet },
-  { label: 'Funciones', icon: 'fx', run: openFunctions },
-  { label: 'Buscar y reemplazar', icon: 'search', run: openFind },
-  { label: 'Opciones de visualización', icon: 'palette', run: openDisplaySheet },
-  { label: 'Instrucciones de uso', icon: 'help', run: openHelpSheet },
-  { label: 'Información', icon: 'info', run: openInfoSheet },
-] : [
-  { label: 'Nuevo libro', icon: 'plus', run: createBook },
+// Lo más usado va suelto y el resto por temas: cada bloque (con `items`) despliega sus opciones
+// debajo; solo hay uno abierto a la vez.
+const HELP_MENU = { label: 'Ayuda', icon: 'help', items: [
+  { label: 'Instrucciones de uso', run: () => openHelpSheet() },
+  { label: 'Información', run: () => openInfoSheet() },
+] };
+const HOME_MENU = [
+  { label: 'Nuevo libro', icon: 'plus', run: () => createBook() },
   { label: 'Abrir archivo', icon: 'upload', run: () => $('file-input').click() },
-  { label: 'Nube', icon: 'cloud', run: openCloudSheet },
-  { label: 'Opciones de visualización', icon: 'palette', run: openDisplaySheet },
-  { label: 'Instrucciones de uso', icon: 'help', run: openHelpSheet },
-  { label: 'Información', icon: 'info', run: openInfoSheet },
-]);
+  { label: 'Ajustes', icon: 'gear', items: [
+    { label: 'Nube', run: () => openCloudSheet() },
+    { label: 'Opciones de visualización', run: () => openDisplaySheet() },
+  ] },
+  HELP_MENU,
+];
+const BOOK_MENU = [
+  { label: 'Guardar como', icon: 'download', run: () => openSaveSheet() },
+  { label: 'Herramientas', icon: 'tools', items: [
+    { label: 'Funciones', run: () => openFunctions() },
+    { label: 'Buscar y reemplazar', run: () => openFind() },
+  ] },
+  { label: 'Opciones de visualización', icon: 'palette', run: () => openDisplaySheet() },
+  HELP_MENU,
+];
 let menuAnchor = null;
 function openMenu(btn) {
-  const menu = $('menu'), items = menuItems();
+  const menu = $('menu'), items = wb ? BOOK_MENU : HOME_MENU;
   menuAnchor = btn;
-  menu.innerHTML = items.map((m, i) =>
+  menu.innerHTML = items.map((m, i) => m.items ? `
+    <button class="menu-item menu-group" role="menuitem" aria-expanded="false">${icon(m.icon, 20)}<span>${m.label}</span><i class="menu-chev">${icon('chevron', 16)}</i></button>
+    <div class="menu-sub" role="group" aria-label="${m.label}" inert><div>
+      ${m.items.map((x, j) => `<button class="menu-item" role="menuitem" data-i="${i}" data-j="${j}"><span>${x.label}</span></button>`).join('')}
+    </div></div>` :
     `<button class="menu-item" role="menuitem" data-i="${i}">${icon(m.icon, 20)}<span>${m.label}</span></button>`).join('');
-  menu.querySelectorAll('.menu-item').forEach((b) => b.addEventListener('click', () => {
+  const groups = [...menu.querySelectorAll('.menu-group')];
+  groups.forEach((g) => g.addEventListener('click', () => {
+    const open = g.getAttribute('aria-expanded') !== 'true';
+    groups.forEach((x) => {
+      const on = x === g && open;
+      x.setAttribute('aria-expanded', String(on));
+      x.nextElementSibling.inert = !on;
+    });
+  }));
+  menu.querySelectorAll('.menu-item[data-i]').forEach((b) => b.addEventListener('click', () => {
+    const m = items[b.dataset.i];
+    const it = b.dataset.j === undefined ? m : m.items[b.dataset.j];
     closeMenu();
-    trackLabel(items[b.dataset.i].label);
-    items[b.dataset.i].run();
+    trackLabel(it.label);
+    it.run();
   }));
   const r = btn.getBoundingClientRect();
   menu.style.top = `${r.bottom + 6}px`;
   menu.style.right = `${Math.max(8, window.innerWidth - r.right)}px`;
+  menu.style.maxHeight = `${Math.max(160, window.innerHeight - r.bottom - 18)}px`; // no se sale de la pantalla
   menu.hidden = false;
+  menu.scrollTop = 0;
   btn.setAttribute('aria-expanded', 'true');
 }
 function closeMenu() {
@@ -2569,7 +2597,7 @@ const HELP = [
   { icon: 'fx', title: 'Fórmulas', items: [
     'Empieza por <b>=</b> y escribe la función en español, con <b>punto y coma</b> entre argumentos: <b>=SUMA(B2:B10)</b>, <b>=SI(C2>100;"alto";"bajo")</b>. Mientras escribes salen sugerencias y la ayuda de cada argumento.',
     'Para usar una casilla o un rango en la fórmula, <b>tócalo o arrástralo</b> en la hoja. <b>$</b> fija la fila o la columna al copiar (<b>$A$1</b>); otra hoja se escribe <b>Hoja2!A1</b>.',
-    '<b>Σ</b> suma la columna o fila de al lado, y <b>⋯ › Funciones</b> lista las más de 100 disponibles por categorías, con buscador: matemáticas, condicionales, texto, fechas, búsqueda (BUSCARV, BUSCARX, INDICE…) y finanzas (PAGO, TIR, VNA…).',
+    '<b>Σ</b> suma la columna o fila de al lado, y <b>⋯ › Herramientas › Funciones</b> lista las más de 100 disponibles por categorías, con buscador: matemáticas, condicionales, texto, fechas, búsqueda (BUSCARV, BUSCARX, INDICE…) y finanzas (PAGO, TIR, VNA…).',
   ] },
   { icon: 'palette', title: 'Formato y hojas', items: [
     'La barra de arriba aplica negrita, colores, bordes, alineación, ajustar texto, combinar casillas y formatos de número, moneda, porcentaje y fecha, con más o menos decimales.',
@@ -2579,8 +2607,8 @@ const HELP = [
   { icon: 'cloud', title: 'Exportar, nube y visualización', items: [
     '<b>Guardar</b> (arriba) abre <b>Guardar como</b>: elige <b>Este dispositivo</b> o <b>CloudCTRL</b> y el formato, <b>.xlsx</b> (el libro, para Excel o Numbers) o <b>.csv</b> (la hoja activa). En el móvil, Este dispositivo abre el menú de compartir; en CloudCTRL, guardar otra vez actualiza el archivo.',
     'De un .xlsx no se conservan gráficos, imágenes, tablas dinámicas, comentarios, formato condicional ni macros: se avisa al abrirlo y el archivo original no cambia.',
-    '<b>⋯ › Nube</b> conecta con tu cuenta de <b>CloudCTRL</b>: los libros quedan en todos tus dispositivos, <b>cifrados</b> antes de subirse.',
-    '<b>⋯ › Opciones de visualización</b>: modo oscuro, claro o automático y el estilo: <b>Apple</b> (por defecto, fondo liso y colores del sistema) u <b>OmT</b> (el de siempre, con fondos de color a elegir).',
+    '<b>⋯ › Ajustes › Nube</b>, en la lista de libros, conecta con tu cuenta de <b>CloudCTRL</b>: los libros quedan en todos tus dispositivos, <b>cifrados</b> antes de subirse.',
+    '<b>⋯ › Opciones de visualización</b> (en la lista de libros, dentro de <b>Ajustes</b>): modo oscuro, claro o automático y el estilo: <b>Apple</b> (por defecto, fondo liso y colores del sistema) u <b>OmT</b> (el de siempre, con fondos de color a elegir).',
   ] },
 ];
 const helpOpen = new Set();
@@ -2613,7 +2641,7 @@ function openInfoSheet() {
       <h2 class="sheet-title">SheetCTRL</h2>
       <p class="small muted">Versión ${APP_VERSION} · by OmT Finance</p>
       <p class="small">Hojas de cálculo con ${FN_DOC.length} funciones en español, que abre y guarda archivos .xlsx de Excel y .csv.</p>
-      <p class="small muted">${Cloud.account ? 'Tus libros se guardan en este dispositivo y en tu nube de CloudCTRL, cifrados.' : 'Tus libros se guardan solo en este dispositivo. Para tenerlos en la nube, conéctate a CloudCTRL desde ⋯ → Nube.'}</p>
+      <p class="small muted">${Cloud.account ? 'Tus libros se guardan en este dispositivo y en tu nube de CloudCTRL, cifrados.' : 'Tus libros se guardan solo en este dispositivo. Para tenerlos en la nube, conéctate a CloudCTRL desde la lista de libros, en ⋯ → Ajustes → Nube.'}</p>
       <div class="sheet-actions"><button type="button" class="done-btn" data-close>Cerrar</button></div>
     </div>`;
   back.querySelector('[data-close]').addEventListener('click', closeSheet);
